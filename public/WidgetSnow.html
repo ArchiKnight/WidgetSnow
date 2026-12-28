@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<title>Snow Widget</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+  #debug { position: fixed; left: 8px; bottom: 8px; font: 12px/1.4 monospace; color: #fff; background: rgba(0,0,0,.6);
+           padding: 6px 8px; border-radius: 6px; white-space: pre; display: none; }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div id="debug"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============================================================
+   *  Параметры из ссылки:
+   *    ?channel=nickname   – имя канала (ключ в config.json)
+   *    ?config=URL         – свой адрес файла настроек (необязательно)
+   *    ?poll=5             – как часто проверять настройки, сек (необязательно)
+   *    ?debug=1            – показать отладочную плашку
+   * ============================================================ */
+  var params = new URLSearchParams(location.search);
+  var CHANNEL = (params.get("channel") || "").trim().toLowerCase();
+  var CONFIG_URL = params.get("config") || new URL("config.json", location.href).href;
+  var POLL_OVERRIDE = parseFloat(params.get("poll"));
+  var DEBUG = params.get("debug") === "1";
+  var PREVIEW = params.get("preview") === "1"; // режим предпросмотра внутри страницы-генератора
+
+  /* Значения по умолчанию, если в config.json чего-то нет */
+  var DEFAULTS = {
+    enabled: true,
+    amount: 150,      // сколько снега на экране (на 1920x1080)
+    speed: 1,         // скорость падения (1 = обычная, 0 = стоит, 3 = очень быстро)
+    wind: 0,          // ветер: отрицательное – влево, положительное – вправо
+    size: 1,          // размер частиц (множитель)
+    sway: 1,          // покачивание из стороны в сторону
+    opacity: 0.9,     // прозрачность 0..1
+    color: "#ffffff", // цвет
+    shape: "circle",  // circle | snowflake | mixed
+    pollSeconds: 5
+  };
+
+  var cfg = Object.assign({}, DEFAULTS);   // целевые настройки
+  var lastRaw = "";
+  var status = "ожидание конфига…";
+
+  function num(v, fallback) { v = Number(v); return isFinite(v) ? v : fallback; }
+
+  function resolve(json) {
+    var out = Object.assign({}, DEFAULTS);
+    if (!json || typeof json !== "object") return out;
+    // 1) корневые "default"
+    if (json.default && typeof json.default === "object") Object.assign(out, json.default);
+    // 2) настройки конкретного канала (без учёта регистра)
+    var channels = json.channels || {};
+    if (CHANNEL) {
+      var found = null;
+      for (var k in channels) {
+        if (k.trim().toLowerCase() === CHANNEL) { found = channels[k]; break; }
+      }
+      if (found && typeof found === "object") Object.assign(out, found);
+    }
+    if (json.pollSeconds != null && out.pollSeconds === DEFAULTS.pollSeconds) out.pollSeconds = json.pollSeconds;
+    return out;
+  }
+
+  function applyConfig(json) {
+    var c = resolve(json);
+    cfg = {
+      enabled: c.enabled !== false && c.enabled !== "false",
+      amount: Math.max(0, Math.min(3000, num(c.amount, DEFAULTS.amount))),
+      speed: Math.max(0, Math.min(20, num(c.speed, DEFAULTS.speed))),
+      wind: Math.max(-30, Math.min(30, num(c.wind, DEFAULTS.wind))),
+      size: Math.max(0.1, Math.min(10, num(c.size, DEFAULTS.size))),
+      sway: Math.max(0, Math.min(10, num(c.sway, DEFAULTS.sway))),
+      opacity: Math.max(0, Math.min(1, num(c.opacity, DEFAULTS.opacity))),
+      color: typeof c.color === "string" ? c.color : DEFAULTS.color,
+      shape: ["circle", "snowflake", "mixed"].indexOf(c.shape) >= 0 ? c.shape : DEFAULTS.shape,
+      pollSeconds: Math.max(2, num(c.pollSeconds, DEFAULTS.pollSeconds))
+    };
+  }
+
+  /* ---------------- Загрузка настроек ---------------- */
+  function poll() {
+    if (PREVIEW) return;
+    var url = CONFIG_URL + (CONFIG_URL.indexOf("?") >= 0 ? "&" : "?") + "_=" + Date.now();
+    fetch(url, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+      .then(function (text) {
+        if (text !== lastRaw) {
+          var json = JSON.parse(text);
+          applyConfig(json);
+          lastRaw = text;
+        }
+        status = "ok " + new Date().toLocaleTimeString();
+      })
+      .catch(function (e) { status = "ошибка: " + e.message + " (остались прежние настройки)"; })
+      .then(function () {
+        var s = isFinite(POLL_OVERRIDE) && POLL_OVERRIDE >= 2 ? POLL_OVERRIDE : cfg.pollSeconds;
+        setTimeout(poll, s * 1000);
+      });
+  }
+
+  /* Предпросмотр: страница-генератор присылает настройки через postMessage */
+  window.addEventListener("message", function (e) {
+    if (e.data && e.data.type === "snow-config") applyConfig({ default: e.data.config });
+  });
+
+  /* ---------------- Снег ---------------- */
+  var canvas = document.getElementById("snow");
+  var ctx = canvas.getContext("2d");
+  var W = 0, H = 0, dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  var particles = [];
+  var cur = { speed: cfg.speed, wind: cfg.wind, sway: cfg.sway, size: cfg.size, opacity: cfg.opacity };
+  var curColor = cfg.color;
+
+  function makeParticle(randomY) {
+    var z = 0.35 + Math.random() * 0.65; // «глубина»: ближе = крупнее и быстрее
+    return {
+      x: Math.random() * W,
+      y: randomY ? Math.random() * H : -10 - Math.random() * 40,
+      z: z,
+      r: (1.2 + Math.random() * 2.6) * z * 1.4,
+      phase: Math.random() * Math.PI * 2,
+      freq: 0.4 + Math.random() * 1.2,
+      rot: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 1.5,
+      flake: Math.random() < 0.5,
+      a: 0,          // текущая видимость (плавное появление)
+      dying: false
+    };
+  }
+
+  function drawFlake(r) {
+    var len = r * 1.8;
+    ctx.lineWidth = Math.max(0.6, r * 0.28);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (var i = 0; i < 3; i++) {
+      var a = i * Math.PI / 3;
+      var cx = Math.cos(a) * len, cy = Math.sin(a) * len;
+      ctx.moveTo(-cx, -cy); ctx.lineTo(cx, cy);
+      // маленькие веточки
+      var bx = Math.cos(a) * len * 0.55, by = Math.sin(a) * len * 0.55;
+      var s = len * 0.3;
+      [1, -1].forEach(function (d) {
+        var ex = Math.cos(a + d * 0.9) * s, ey = Math.sin(a + d * 0.9) * s;
+        ctx.moveTo(bx, by); ctx.lineTo(bx + ex, by + ey);
+        ctx.moveTo(-bx, -by); ctx.lineTo(-bx + ex * -1, -by + ey * -1);
+      });
+    }
+    ctx.stroke();
+  }
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+
+    // плавный переход к новым настройкам
+    var k = 1 - Math.exp(-dt * 1.8);
+    cur.speed += (cfg.speed - cur.speed) * k;
+    cur.wind += (cfg.wind - cur.wind) * k;
+    cur.sway += (cfg.sway - cur.sway) * k;
+    cur.size += (cfg.size - cur.size) * k;
+    cur.opacity += (cfg.opacity - cur.opacity) * k;
+    curColor = cfg.color;
+
+    // нужное количество частиц (масштаб от площади относительно 1920x1080)
+    var target = cfg.enabled ? Math.round(cfg.amount * (W * H) / (1920 * 1080)) : 0;
+    var alive = 0;
+    for (var i = 0; i < particles.length; i++) if (!particles[i].dying) alive++;
+
+    if (alive < target) {
+      var add = Math.min(target - alive, Math.max(2, Math.ceil(target * dt * 1.5)));
+      var firstFill = particles.length === 0;
+      if (firstFill) add = target;
+      for (var n = 0; n < add; n++) particles.push(makeParticle(true));
+    } else if (alive > target) {
+      var remove = Math.min(alive - target, Math.max(2, Math.ceil(alive * dt * 1.5)));
+      for (var j = particles.length - 1; j >= 0 && remove > 0; j--) {
+        if (!particles[j].dying) { particles[j].dying = true; remove--; }
+      }
+    }
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = curColor;
+    ctx.strokeStyle = curColor;
+
+    var baseFall = H * 0.09; // px/сек при speed = 1 (зависит от высоты экрана)
+    var baseWind = W * 0.025; // px/сек на единицу ветра
+
+    for (var p = particles.length - 1; p >= 0; p--) {
+      var q = particles[p];
+      q.phase += q.freq * dt;
+      q.rot += q.rotSpeed * dt;
+
+      var vy = baseFall * cur.speed * (0.45 + q.z * 0.9);
+      var vx = baseWind * cur.wind * (0.4 + q.z * 0.8) +
+               Math.sin(q.phase) * 18 * cur.sway * q.z * (0.3 + Math.min(cur.speed, 2));
+      q.x += vx * dt;
+      q.y += vy * dt;
+
+      // видимость
+      if (q.dying) { q.a -= dt * 1.2; if (q.a <= 0) { particles.splice(p, 1); continue; } }
+      else if (q.a < 1) q.a = Math.min(1, q.a + dt * 1.2);
+
+      // выход за границы
+      var margin = 20 + q.r * 3;
+      if (q.y > H + margin) {
+        if (q.dying) { particles.splice(p, 1); continue; }
+        q.y = -margin; q.x = Math.random() * W;
+        // при сильном ветре часть снега должна заходить сбоку
+        if (Math.abs(cur.wind) > 1 && Math.random() < 0.5) {
+          q.x = cur.wind > 0 ? -margin : W + margin;
+          q.y = Math.random() * H;
+        }
+      }
+      if (q.x > W + margin) q.x = -margin;
+      else if (q.x < -margin) q.x = W + margin;
+
+      var r = q.r * cur.size;
+      ctx.globalAlpha = Math.max(0, Math.min(1, cur.opacity * q.a * (0.5 + q.z * 0.5)));
+      var asFlake = cfg.shape === "snowflake" || (cfg.shape === "mixed" && q.flake);
+      if (asFlake) {
+        ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot);
+        drawFlake(r); ctx.restore();
+      } else {
+        ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    if (DEBUG) {
+      var d = document.getElementById("debug");
+      d.style.display = "block";
+      d.textContent = "channel: " + (CHANNEL || "(нет)") + "\nconfig: " + CONFIG_URL + "\nstatus: " + status +
+        "\nparticles: " + particles.length + "\n" + JSON.stringify(cfg);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  applyConfig(null);
+  poll();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
