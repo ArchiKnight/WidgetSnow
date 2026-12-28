@@ -1,0 +1,28 @@
+{
+  "pollSeconds": 5,
+  "default": {
+    "enabled": true,
+    "amount": 150,
+    "speed": 1,
+    "wind": 0,
+    "size": 1,
+    "sway": 1,
+    "opacity": 0.9,
+    "color": "#ffffff",
+    "shape": "circle"
+  },
+  "channels": {
+    "nickname": {
+      "amount": 300,
+      "speed": 1.2,
+      "wind": 3
+    },
+    "another_streamer": {
+      "amount": 80,
+      "speed": 0.6,
+      "wind": -2,
+      "shape": "snowflake",
+      "size": 1.5
+    }
+  }
+}
