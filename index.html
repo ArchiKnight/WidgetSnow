@@ -3,121 +3,199 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Snow Widget для OBS</title>
+<title>Snow Widget — подбор настроек</title>
 <style>
   :root{
     --bg:#0b1220; --panel:#0f172a; --panel2:#111c33; --line:#1e293b;
     --text:#e2e8f0; --muted:#94a3b8; --sky:#38bdf8; --amber:#fbbf24;
+    --ok:#22c55e;
   }
   *{box-sizing:border-box}
   html,body{margin:0;min-height:100%}
   body{
     background:var(--bg); color:var(--text);
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-    font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased;
+    font-size:17px; line-height:1.6; -webkit-font-smoothing:antialiased;
   }
-  .wrap{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:20px;padding:20px;min-height:100vh}
-  @media (max-width:1100px){.wrap{grid-template-columns:1fr}}
-  .col{display:flex;flex-direction:column;gap:16px;min-width:0}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
-  .card h3{margin:0;padding:12px 16px;border-bottom:1px solid var(--line);
-    font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#cbd5e1;
-    display:flex;align-items:center;gap:8px}
-  .card .body{padding:16px;display:flex;flex-direction:column;gap:18px}
-  .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  .label{font-weight:600;color:#fff;display:flex;align-items:center;gap:8px}
-  .key{font-family:ui-monospace,monospace;font-size:11px;color:#7dd3fc;background:#0b1220;
-    padding:1px 6px;border-radius:4px}
-  .dot{width:8px;height:8px;border-radius:50%;background:var(--amber);display:inline-block}
-  .desc{margin:6px 0 0;font-size:12px;color:var(--muted);line-height:1.5}
-  .num{width:84px;text-align:right;font-family:ui-monospace,monospace;font-size:13px;
-    color:#bae6fd;background:#0b1220;border:1px solid var(--line);border-radius:6px;padding:4px 6px;outline:none}
-  .num:focus{border-color:var(--sky)}
-  .reset{border:1px solid var(--line);background:transparent;color:#cbd5e1;
-    border-radius:6px;padding:4px 8px;cursor:pointer;font-size:13px}
-  .reset:disabled{opacity:.3;cursor:not-allowed}
-  .reset:enabled:hover{background:#1e293b}
-  input[type=range]{width:100%;accent-color:var(--sky);margin-top:10px}
-  .marks{position:relative;height:38px;margin:2px 7px 0}
-  .mark{position:absolute;top:0;transform:translateX(-50%);text-align:center;
-    background:none;border:0;cursor:pointer;color:#64748b;padding:0;line-height:1.1}
-  .mark:hover{color:#e2e8f0}
-  .mark.on{color:#7dd3fc}
-  .mark .tick{width:1px;height:6px;background:#475569;margin:0 auto 2px}
-  .mark.on .tick{background:#7dd3fc}
-  .mark .v{font-family:ui-monospace,monospace;font-size:10px}
-  .mark .l{font-size:10px;white-space:nowrap}
-  .now{display:flex;align-items:flex-start;gap:10px;background:#0b1220;border-radius:8px;
-    padding:8px 10px;font-size:12px;color:#bae6fd}
-  .now .muted{color:var(--muted)}
-  .wind{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);
-    background:#020617;display:flex;align-items:center;justify-content:center;flex:none}
-  .wind span{font-size:18px;color:#7dd3fc;display:inline-block;transition:transform .3s}
-  .toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
-  .toggle input{appearance:none;width:42px;height:24px;border-radius:999px;
-    background:#334155;position:relative;cursor:pointer;transition:background .2s;flex:none;margin:0}
-  .toggle input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;
-    border-radius:50%;background:#fff;transition:transform .25s}
-  .toggle input:checked{background:var(--sky)}
-  .toggle input:checked::after{transform:translateX(18px)}
-  .swatches{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-  .sw{width:28px;height:28px;border-radius:8px;border:2px solid var(--line);cursor:pointer;padding:0}
-  .sw.on{border-color:var(--sky)}
-  input[type=color]{-webkit-appearance:none;appearance:none;border:1px solid var(--line);
-    border-radius:8px;padding:3px;background:#0b1220;cursor:pointer;width:44px;height:34px}
-  input[type=color]::-webkit-color-swatch{border:0;border-radius:5px}
-  select{background:#0b1220;border:1px solid var(--line);color:var(--text);
-    border-radius:8px;padding:8px 10px;font:inherit;outline:none}
-  select:focus{border-color:var(--sky)}
-  .presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-  .preset{display:flex;align-items:center;gap:8px;background:#0b1220;border:1px solid var(--line);
-    border-radius:10px;padding:8px 10px;color:var(--text);cursor:pointer;font:inherit;text-align:left}
-  .preset:hover{border-color:var(--sky);background:#0f1a30}
-  .preset .e{font-size:16px}
-  .bgs{display:flex;flex-wrap:wrap;gap:8px}
-  .bg{width:64px;height:40px;border-radius:8px;border:2px solid var(--line);cursor:pointer;padding:0}
-  .bg.on{border-color:var(--sky)}
-  .url{font:500 12px/1.5 ui-monospace,monospace;color:var(--muted);background:#0b1220;
-    border:1px solid var(--line);border-radius:10px;padding:10px 12px;word-break:break-all;
-    max-height:96px;overflow:auto}
-  .btn{border:0;border-radius:10px;padding:12px;cursor:pointer;background:var(--sky);
-    color:#082f49;font:700 14px system-ui,sans-serif}
-  .btn:disabled{opacity:.4;cursor:not-allowed}
-  .btn.ghost{background:transparent;border:1px solid var(--line);color:#cbd5e1;font-weight:600}
-  .btn.ghost:hover{background:#1e293b}
-  .note{font-size:12px;color:var(--muted);line-height:1.5}
-  .note b{color:var(--text)}
-  .previewWrap{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;
-    overflow:hidden;border:1px solid var(--line);background:#000}
-  .previewWrap iframe{position:absolute;left:0;top:0;width:1920px;height:1080px;
-    border:0;background:transparent;transform-origin:0 0}
-  .previewWrap .tag{position:absolute;top:10px;left:12px;z-index:2;
-    font:500 11px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;
-    color:rgba(255,255,255,.75);background:rgba(0,0,0,.4);padding:4px 8px;border-radius:999px}
-  .sticky{position:sticky;top:20px;align-self:start}
-  .bgrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  .bgrow span{color:var(--muted);font-size:12px}
+  .wrap{
+    display:grid;
+    grid-template-columns:minmax(380px, 32%) minmax(0, 1fr);
+    gap:24px; padding:24px; min-height:100vh;
+  }
+  @media (max-width:1100px){ .wrap{ grid-template-columns:1fr } }
+
+  .col{ display:flex; flex-direction:column; gap:22px; min-width:0 }
+
+  .rightCol{
+    position:sticky; top:24px; align-self:start; width:100%;
+  }
+  @media (max-width:1100px){
+    .rightCol{ position:relative; top:0 }
+  }
+
+  .card{
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:18px; overflow:hidden;
+  }
+  .card h2{
+    margin:0; padding:16px 20px; border-bottom:1px solid var(--line);
+    font-size:16px; font-weight:800; letter-spacing:.03em; text-transform:uppercase;
+    color:#cbd5e1; display:flex; align-items:center; gap:10px;
+  }
+  .card h2 .hint{
+    margin-left:auto; font-size:13px; font-weight:500; text-transform:none;
+    letter-spacing:0; color:var(--muted);
+  }
+  .card .body{ padding:20px; display:flex; flex-direction:column; gap:24px }
+
+  .previewCard .body{ display:flex; flex-direction:column; gap:16px }
+
+  .row{ display:flex; align-items:center; justify-content:space-between; gap:12px }
+  .label{ font-weight:700; color:#fff; display:flex; align-items:center; gap:10px; font-size:17px }
+  .key{
+    font-family:ui-monospace,monospace; font-size:13px; color:#7dd3fc;
+    background:#0b1220; padding:2px 7px; border-radius:5px;
+  }
+  .dot{ width:9px; height:9px; border-radius:50%; background:var(--amber); display:inline-block }
+  .desc{ margin:8px 0 0; font-size:15px; color:var(--muted); line-height:1.55 }
+
+  .num{
+    width:104px; text-align:right; font-family:ui-monospace,monospace; font-size:16px;
+    color:#bae6fd; background:#0b1220; border:1px solid var(--line);
+    border-radius:8px; padding:8px 10px; outline:none;
+  }
+  .num:focus{ border-color:var(--sky) }
+  .reset{
+    border:1px solid var(--line); background:transparent; color:#cbd5e1;
+    border-radius:8px; padding:7px 12px; cursor:pointer; font-size:15px;
+  }
+  .reset:disabled{ opacity:.3; cursor:not-allowed }
+  .reset:enabled:hover{ background:#1e293b }
+
+  input[type=range]{ width:100%; accent-color:var(--sky); margin-top:14px; height:24px }
+
+  .marks{ position:relative; height:50px; margin:4px 8px 0 }
+  .mark{
+    position:absolute; top:0; transform:translateX(-50%); text-align:center;
+    background:none; border:0; cursor:pointer; color:#64748b; padding:0; line-height:1.15;
+  }
+  .mark:hover{ color:#e2e8f0 }
+  .mark.on{ color:#7dd3fc }
+  .mark .tick{ width:1px; height:7px; background:#475569; margin:0 auto 3px }
+  .mark.on .tick{ background:#7dd3fc }
+  .mark .v{ font-family:ui-monospace,monospace; font-size:12px }
+  .mark .l{ font-size:12px; white-space:nowrap }
+
+  .now{
+    display:flex; align-items:flex-start; gap:12px; background:#0b1220;
+    border-radius:10px; padding:12px 14px; font-size:15px; color:#bae6fd;
+  }
+  .now .muted{ color:var(--muted) }
+  .wind{
+    width:46px; height:46px; border-radius:50%; border:1px solid var(--line);
+    background:#020617; display:flex; align-items:center; justify-content:center; flex:none;
+  }
+  .wind span{ font-size:22px; color:#7dd3fc; display:inline-block; transition:transform .3s }
+
+  .swatches{ display:flex; flex-wrap:wrap; gap:10px; align-items:center }
+  .sw{ width:36px; height:36px; border-radius:9px; border:2px solid var(--line); cursor:pointer; padding:0 }
+  .sw.on{ border-color:var(--sky) }
+  input[type=color]{
+    -webkit-appearance:none; appearance:none; border:1px solid var(--line);
+    border-radius:9px; padding:4px; background:#0b1220; cursor:pointer; width:54px; height:42px;
+  }
+  input[type=color]::-webkit-color-swatch{ border:0; border-radius:6px }
+
+  select{
+    background:#0b1220; border:1px solid var(--line); color:var(--text);
+    border-radius:9px; padding:11px 13px; font:inherit; outline:none; font-size:16px;
+  }
+  select:focus{ border-color:var(--sky) }
+
+  .presets{ display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px }
+  .preset{
+    display:flex; align-items:center; gap:10px; background:#0b1220;
+    border:1px solid var(--line); border-radius:12px; padding:12px 14px;
+    color:var(--text); cursor:pointer; font:inherit; text-align:left; font-size:15px;
+  }
+  .preset:hover{ border-color:var(--sky); background:#0f1a30 }
+  .preset .e{ font-size:20px }
+
+  .bgs{ display:flex; flex-wrap:wrap; gap:10px }
+  .bg{ width:74px; height:46px; border-radius:9px; border:2px solid var(--line); cursor:pointer; padding:0 }
+  .bg.on{ border-color:var(--sky) }
+
+  .previewWrap{
+    position:relative; width:100%;
+    aspect-ratio:16/9;
+    border-radius:14px; overflow:hidden;
+    border:1px solid var(--line); background:#000;
+  }
+  .previewWrap iframe{
+    position:absolute; left:0; top:0;
+    width:1920px; height:1080px;
+    border:0; background:transparent;
+    transform-origin:0 0;
+  }
+  .previewWrap .tag{
+    position:absolute; top:12px; left:14px; z-index:2;
+    font:600 13px ui-monospace,monospace; letter-spacing:.06em; text-transform:uppercase;
+    color:rgba(255,255,255,.85); background:rgba(0,0,0,.45); padding:6px 11px; border-radius:999px;
+  }
+
+  .jsonBox{
+    width:100%; min-height:200px; resize:vertical;
+    background:#0b1220; border:1px solid var(--line); border-radius:12px;
+    padding:14px; color:#bae6fd; font:500 14px/1.6 ui-monospace,monospace;
+    outline:none; white-space:pre;
+  }
+  .jsonBox:focus{ border-color:var(--sky) }
+
+  .btn{
+    border:0; border-radius:11px; padding:14px; cursor:pointer;
+    background:var(--sky); color:#082f49; font:800 16px system-ui,sans-serif;
+  }
+  .btn:disabled{ opacity:.4; cursor:not-allowed }
+  .btn.ghost{ background:transparent; border:1px solid var(--line); color:#cbd5e1; font-weight:700 }
+  .btn.ghost:hover{ background:#1e293b }
+
+  .note{ font-size:15px; color:var(--muted); line-height:1.55 }
+  .note b{ color:var(--text) }
+
+  .channelRow{ display:flex; gap:10px; align-items:center }
+  .channelRow input{
+    flex:1; background:#0b1220; border:1px solid var(--line); color:var(--text);
+    border-radius:9px; padding:11px 13px; font:inherit; font-size:16px; outline:none;
+  }
+  .channelRow input:focus{ border-color:var(--sky) }
+
+  .seg{ display:flex; background:#0b1220; border:1px solid var(--line); border-radius:11px; padding:4px }
+  .seg button{
+    flex:1; border:0; background:transparent; color:var(--muted); padding:9px 14px;
+    border-radius:8px; font:700 15px system-ui,sans-serif; cursor:pointer;
+  }
+  .seg button.on{ background:#1e293b; color:var(--text) }
+
+  .copyOk{ background:var(--ok) !important; color:#052e16 !important }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="col" id="controls"></div>
-  <div class="col">
-    <div class="card sticky">
-      <h3>Превью · 1920×1080</h3>
+  <div class="col leftCol" id="controls"></div>
+
+  <div class="col rightCol">
+    <div class="card previewCard">
+      <h2>Превью · 1920×1080 <span class="hint" id="previewHint"></span></h2>
       <div class="body">
         <div class="previewWrap" id="previewWrap">
           <span class="tag">Предпросмотр</span>
           <iframe id="frame" title="Предпросмотр" src="./WidgetSnow.html?preview=1"></iframe>
         </div>
-        <div class="bgrow">
-          <span>Фон превью</span>
+        <div class="row">
+          <span class="label" style="font-size:15px;color:var(--muted)">Фон превью</span>
           <div class="bgs" id="bgs"></div>
         </div>
         <button class="btn ghost" id="restart">↻ Перезапустить превью (заново засыпать экран)</button>
-        <div class="url" id="url">—</div>
-        <button class="btn" id="copy">Копировать ссылку для OBS</button>
-        <div class="note" id="note"></div>
       </div>
     </div>
   </div>
@@ -129,9 +207,8 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
-  /* ============ МОДЕЛЬ ДАННЫХ ============ */
   const DEFAULTS = {
-    enabled: true, amount: 150, speed: 1, wind: 0, size: 1, sway: 1,
+    amount: 150, speed: 1, wind: 0, size: 1, sway: 1,
     opacity: 0.9, color: "#ffffff", shape: "circle"
   };
   const HARD = {
@@ -148,7 +225,7 @@
   const NUM_META = [
     {
       key: "amount", label: "Количество",
-      desc: "Сколько снежинок одновременно на экране. Считается для экрана 1920×1080 — на другом размере пересчитывается пропорционально площади, так что плотность снега остаётся той же.",
+      desc: "Сколько снежинок одновременно на экране. Считается для 1920×1080 — на другом размере пересчитывается пропорционально площади.",
       min: 0, max: 1500, step: 10,
       marks: [{v:0,l:"нет"},{v:60,l:"редкий"},{v:150,l:"лёгкий"},{v:400,l:"густой"},{v:900,l:"метель"},{v:1500,l:"пурга"}],
       describe: (v) => {
@@ -159,7 +236,7 @@
     },
     {
       key: "speed", label: "Скорость падения",
-      desc: "Множитель скорости падения вниз. 1 — спокойный снегопад, 0 — снег замирает в воздухе. Частицы «ближе к камере» падают чуть быстрее, поэтому выглядит объёмно.",
+      desc: "Множитель скорости падения вниз. 1 — спокойный снегопад, 0 — снег замирает в воздухе.",
       min: 0, max: 8, step: 0.1,
       marks: [{v:0,l:"замер"},{v:0.4,l:"медленно"},{v:1,l:"обычно"},{v:2,l:"быстро"},{v:4,l:"очень"},{v:8,l:"ливень"}],
       describe: (v) => {
@@ -169,33 +246,33 @@
     },
     {
       key: "wind", label: "Ветер",
-      desc: "Горизонтальный снос снега. Минус — ветер дует влево, плюс — вправо, 0 — штиль. Чем больше ветер относительно скорости падения, тем более косо летит снег.",
+      desc: "Горизонтальный снос. Минус — влево, плюс — вправо, 0 — штиль.",
       min: -15, max: 15, step: 0.5,
       marks: [{v:-10,l:"← шторм"},{v:-3,l:"← слабый"},{v:0,l:"штиль"},{v:3,l:"слабый →"},{v:10,l:"шторм →"}],
       describe: (v, s) => {
         if (v === 0) return "Штиль: снег падает строго вертикально.";
         const a = Math.abs(v);
         const force = a < 1.5 ? "Лёгкий" : a < 5 ? "Умеренный" : a < 10 ? "Сильный" : "Штормовой";
-        return `${force} ветер ${v < 0 ? "влево" : "вправо"}. Траектория отклонена на ≈ ${Math.abs(windAngle(v, s.speed))}° от вертикали.`;
+        return `${force} ветер ${v < 0 ? "влево" : "вправо"}. Отклонение ≈ ${Math.abs(windAngle(v, s.speed))}° от вертикали.`;
       }
     },
     {
       key: "size", label: "Размер частиц",
-      desc: "Множитель размера шариков и снежинок. Внутри всё равно сохраняется разброс: часть частиц крупнее («ближе»), часть мельче («дальше»).",
+      desc: "Множитель размера шариков и снежинок. Внутри сохраняется разброс: часть крупнее, часть мельче.",
       min: 0.3, max: 4, step: 0.1,
       marks: [{v:0.3,l:"пыль"},{v:0.7,l:"мелкие"},{v:1,l:"обычные"},{v:2,l:"крупные"},{v:4,l:"огромные"}],
       describe: (v) => `Средняя частица ≈ ${(4.8 * v).toFixed(1)} px в диаметре (от ${(2.4 * v).toFixed(1)} до ${(7 * v).toFixed(1)} px).`
     },
     {
       key: "sway", label: "Покачивание",
-      desc: "Насколько снежинки колышутся из стороны в сторону при падении. 0 — летят строго по прямой, как дождь; 1 — естественно; больше — «пьяные» траектории.",
+      desc: "Насколько снежинки колышутся из стороны в сторону. 0 — строго по прямой, 1 — естественно, больше — «пьяные» траектории.",
       min: 0, max: 5, step: 0.1,
       marks: [{v:0,l:"прямо"},{v:1,l:"естественно"},{v:2.5,l:"сильно"},{v:5,l:"хаос"}],
       describe: (v) => v === 0 ? "Частицы падают по идеально прямым линиям." : v < 0.6 ? "Едва заметное колыхание." : v < 1.6 ? "Естественное лёгкое покачивание." : v < 3 ? "Заметные плавные «качели»." : "Сильный разброс траекторий."
     },
     {
       key: "opacity", label: "Прозрачность",
-      desc: "Общая непрозрачность снега. 1 — плотные белые частицы, 0 — полностью невидимые. Дальние частицы всегда чуть бледнее ближних.",
+      desc: "Общая непрозрачность снега. 1 — плотные белые частицы, 0 — полностью невидимые.",
       min: 0, max: 1, step: 0.05,
       marks: [{v:0,l:"невидим"},{v:0.3,l:"призрачный"},{v:0.6,l:"мягкий"},{v:0.9,l:"обычный"},{v:1,l:"плотный"}],
       describe: (v) => `${Math.round(v * 100)}% — ${v < 0.25 ? "едва видно" : v < 0.6 ? "полупрозрачный снег" : v < 0.95 ? "почти непрозрачный" : "полностью плотный"}.`
@@ -223,16 +300,19 @@
     { id:"checker", name:"Шахматка", css:"repeating-conic-gradient(#3a3f4b 0% 25%, #2a2e38 0% 50%) 50% / 28px 28px" }
   ];
 
-  /* ============ СОСТОЯНИЕ ============ */
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch {} }
   };
   let S = { ...DEFAULTS };
   let bgId = "night";
+  let mode = "default";
+  let channelName = "";
   try {
     Object.assign(S, JSON.parse(store.get("snow_settings") || "{}"));
     bgId = store.get("snow_bg") || "night";
+    mode = store.get("snow_mode") || "default";
+    channelName = store.get("snow_channel") || "";
   } catch {}
   if (!BACKGROUNDS.some(b => b.id === bgId)) bgId = "night";
 
@@ -242,7 +322,6 @@
     return isNaN(v) ? DEFAULTS[k] : Math.min(hi, Math.max(lo, v));
   };
 
-  /* ============ УТИЛИТЫ DOM ============ */
   function el(tag, attrs = {}, ...children) {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -257,15 +336,15 @@
     }
     return e;
   }
-  function section(title, icon, ...children) {
+  function section(title, hint, ...children) {
     return el("div", { class:"card" },
-      el("h3", {}, el("span", {}, icon), title),
+      el("h2", {}, title, hint ? el("span", { class:"hint" }, hint) : null),
       el("div", { class:"body" }, ...children)
     );
   }
 
-  /* ============ ПОЛЯ ============ */
   const controls = $("#controls");
+  const numFields = [];
 
   function numField(meta) {
     const wrap = el("div");
@@ -289,7 +368,7 @@
 
     wrap.appendChild(el("div", { class:"row" },
       el("div", { class:"label" }, meta.label, el("code", { class:"key" }, meta.key), dot),
-      el("div", { style:"display:flex;align-items:center;gap:6px" }, valueEl, resetBtn)
+      el("div", { style:"display:flex;align-items:center;gap:8px" }, valueEl, resetBtn)
     ));
     wrap.appendChild(el("p", { class:"desc" }, meta.desc));
     wrap.appendChild(rangeEl);
@@ -311,19 +390,10 @@
       readAndRender();
     }
 
-    return { wrap, meta, valueEl, resetBtn, dot, rangeEl, marksEl, nowEl, nowText };
+    const f = { wrap, meta, valueEl, resetBtn, dot, rangeEl, marksEl, nowEl, nowText };
+    numFields.push(f);
+    return f;
   }
-
-  const numFields = NUM_META.map(numField);
-
-  /* --- Основное --- */
-  const enabledToggle = el("label", { class:"toggle" },
-    el("span", {}, "Включён"),
-    el("input", { type:"checkbox" })
-  );
-  enabledToggle.querySelector("input").addEventListener("change", e => {
-    S.enabled = e.target.checked; readAndRender();
-  });
 
   const colorRow = el("div", { class:"swatches" });
   const colorInput = el("input", { type:"color" });
@@ -336,46 +406,58 @@
   colorRow.appendChild(colorInput);
 
   const shapeSelect = el("select", {},
-    el("option", { value:"circle" }, "Кружки"),
-    el("option", { value:"snowflake" }, "Снежинки"),
-    el("option", { value:"mixed" }, "Смешанно")
+    el("option", { value:"circle" }, "Кружки (circle)"),
+    el("option", { value:"snowflake" }, "Снежинки (snowflake)"),
+    el("option", { value:"mixed" }, "Смешанно (mixed)")
   );
   shapeSelect.addEventListener("change", () => { S.shape = shapeSelect.value; readAndRender(); });
 
-  const generalBody = [
-    enabledToggle,
-    ...numFields.slice(0,1).map(f => f.wrap),
-    ...numFields.slice(1,2).map(f => f.wrap),
-    ...numFields.slice(2,3).map(f => f.wrap),
-    el("div", { class:"row" }, el("span", { class:"label" }, "Цвет"), colorRow),
-    el("div", { class:"row" }, el("span", { class:"label" }, "Форма"), shapeSelect),
-    ...numFields.slice(3,6).map(f => f.wrap),
-  ];
-  controls.appendChild(section("Основное", "❄️", ...generalBody));
+  const amountF = numField(NUM_META[0]);
+  const speedF  = numField(NUM_META[1]);
+  const windF   = numField(NUM_META[2]);
+  controls.appendChild(section("Количество и движение", "amount · speed · wind", amountF.wrap, speedF.wrap, windF.wrap));
 
-  /* --- Пресеты --- */
+  const sizeF   = numField(NUM_META[3]);
+  const swayF   = numField(NUM_META[4]);
+  const opacF   = numField(NUM_META[5]);
+  controls.appendChild(section("Размер и вид", "size · sway · opacity · color · shape",
+    sizeF.wrap, swayF.wrap, opacF.wrap,
+    el("div", { class:"row" }, el("span", { class:"label" }, "Цвет", el("code", { class:"key" }, "color")), colorRow),
+    el("div", { class:"row" }, el("span", { class:"label" }, "Форма", el("code", { class:"key" }, "shape")), shapeSelect)
+  ));
+
   const presetsRow = el("div", { class:"presets" });
   PRESETS.forEach(p => {
     const b = el("button", { class:"preset" },
       el("span", { class:"e" }, p.emoji),
       el("span", {}, p.name)
     );
-    b.addEventListener("click", () => {
-      Object.assign(S, p.values);
-      readAndRender();
-    });
+    b.addEventListener("click", () => { Object.assign(S, p.values); readAndRender(); });
     presetsRow.appendChild(b);
   });
-  controls.appendChild(section("Пресеты", "🎛", presetsRow));
+  controls.appendChild(section("Пресеты", "быстрый старт", presetsRow));
 
-  /* ============ ПРЕВЬЮ И ССЫЛКА ============ */
+  const channelInput = el("input", { type:"text", placeholder:"канал (необязательно)", autocomplete:"off", spellcheck:"false" });
+  const modeSeg = el("div", { class:"seg" },
+    el("button", { "data-v":"default" }, "default"),
+    el("button", { "data-v":"channel" }, "channel")
+  );
+  const jsonBox = el("textarea", { class:"jsonBox", readonly:"", spellcheck:"false" });
+  const copyJson = el("button", { class:"btn" }, "Скопировать JSON");
+  const jsonNote = el("div", { class:"note" });
+
+  controls.appendChild(section("Готовый JSON для config.json", "вставь в свой файл",
+    el("div", { class:"channelRow" }, channelInput, modeSeg),
+    jsonBox,
+    copyJson,
+    jsonNote
+  ));
+
   const frame = $("#frame");
   const previewWrap = $("#previewWrap");
   const bgsEl = $("#bgs");
-  const urlEl = $("#url");
-  const noteEl = $("#note");
   const restartBtn = $("#restart");
-  const copyBtn = $("#copy");
+  const previewHint = $("#previewHint");
 
   let frameReady = false;
   let pending = false;
@@ -385,41 +467,21 @@
     frame.contentWindow?.postMessage({ type: "snow-config", config: S }, "*");
   }
 
-  function widgetBase() {
-    return new URL("WidgetSnow.html", location.href).href;
-  }
-  function obsUrl() {
-    return widgetBase() + "?channel=" + encodeURIComponent(S.channel || "");
-  }
-  function previewSrc() {
-    return "./WidgetSnow.html?preview=1";
-  }
-
   frame.addEventListener("load", () => {
     frameReady = true;
+    updateScale();
     if (pending) { pending = false; sendConfig(); }
   });
 
   restartBtn.addEventListener("click", () => {
     frameReady = false;
     pending = true;
-    frame.src = previewSrc() + "&_=" + Date.now();
+    frame.src = "./WidgetSnow.html?preview=1&_=" + Date.now();
   });
 
-  copyBtn.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(obsUrl()); } catch {}
-    copyBtn.textContent = "Скопировано ✓";
-    setTimeout(() => { copyBtn.textContent = "Копировать ссылку для OBS"; }, 1600);
-  });
-
-  /* --- фоны превью --- */
   BACKGROUNDS.forEach(b => {
     const btn = el("button", { class:"bg", title:b.name, "data-id": b.id, style:`background:${b.css}` });
-    btn.addEventListener("click", () => {
-      bgId = b.id;
-      store.set("snow_bg", bgId);
-      applyBg();
-    });
+    btn.addEventListener("click", () => { bgId = b.id; store.set("snow_bg", bgId); applyBg(); });
     bgsEl.appendChild(btn);
   });
   function applyBg() {
@@ -428,17 +490,85 @@
     $$("#bgs .bg").forEach(x => x.classList.toggle("on", x.dataset.id === bgId));
   }
 
-  /* ============ СИНХРОНИЗАЦИЯ UI ============ */
-  let scale = 1;
   function updateScale() {
-    scale = previewWrap.clientWidth / 1920;
+    const w = previewWrap.clientWidth;
+    const h = previewWrap.clientHeight;
+    if (!w || !h) return;
+    const scale = Math.min(w / 1920, h / 1080);
     frame.style.transform = `scale(${scale})`;
+    frame.style.transformOrigin = "0 0";
   }
   new ResizeObserver(updateScale).observe(previewWrap);
+  window.addEventListener("load", updateScale);
+
+  channelInput.addEventListener("input", () => {
+    channelName = channelInput.value.trim();
+    store.set("snow_channel", channelName);
+    readAndRender();
+  });
+
+  $$("button", modeSeg).forEach(b => {
+    b.addEventListener("click", () => {
+      mode = b.dataset.v;
+      store.set("snow_mode", mode);
+      readAndRender();
+    });
+  });
+
+  function buildJson() {
+    const obj = {
+      amount: S.amount,
+      speed: S.speed,
+      wind: S.wind,
+      size: S.size,
+      sway: S.sway,
+      opacity: S.opacity,
+      color: S.color,
+      shape: S.shape
+    };
+    if (mode === "channel") {
+      const ch = channelName || "nickname";
+      return { [ch]: obj };
+    }
+    return { default: obj };
+  }
+
+  function renderJson() {
+    $$("button", modeSeg).forEach(b => b.classList.toggle("on", b.dataset.v === mode));
+    channelInput.disabled = (mode !== "channel");
+    if (mode === "channel" && !channelName) {
+      channelInput.placeholder = "впиши имя канала, например nickname";
+    } else {
+      channelInput.placeholder = "канал (необязательно)";
+    }
+
+    const obj = buildJson();
+    jsonBox.value = JSON.stringify(obj, null, 2);
+
+    if (mode === "channel") {
+      if (channelName) {
+        jsonNote.innerHTML = `Вставь этот блок в <b>config.json → channels</b>. Ключ — имя канала <b>${channelName.toLowerCase()}</b>.`;
+      } else {
+        jsonNote.innerHTML = `Укажи имя канала выше — и я покажу готовый блок для <b>config.json → channels</b>.`;
+      }
+    } else {
+      jsonNote.innerHTML = `Вставь это в <b>config.json → default</b>. Эти настройки применятся ко всем каналам, у которых нет своего блока в <b>channels</b>.`;
+    }
+  }
+
+  copyJson.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(jsonBox.value); } catch {
+      jsonBox.select(); document.execCommand("copy");
+    }
+    copyJson.textContent = "Скопировано ✓";
+    copyJson.classList.add("copyOk");
+    setTimeout(() => {
+      copyJson.textContent = "Скопировать JSON";
+      copyJson.classList.remove("copyOk");
+    }, 1600);
+  });
 
   function readAndRender() {
-    // поля
-    enabledToggle.querySelector("input").checked = S.enabled;
     colorInput.value = S.color;
     shapeSelect.value = S.shape;
     $$(".sw").forEach(b => b.classList.toggle("on", b.dataset.c.toLowerCase() === S.color.toLowerCase()));
@@ -461,27 +591,18 @@
       }
     });
 
-    // ссылка
-    if (S.channel) {
-      urlEl.textContent = obsUrl();
-      copyBtn.disabled = false;
-    } else {
-      urlEl.textContent = "— (укажи канал)";
-      copyBtn.disabled = true;
-    }
-    noteEl.innerHTML = "В OBS: <b>Источник → Браузер</b>, вставь ссылку, размер <b>1920 × 1080</b>, фон прозрачный.";
-
-    // превью
+    previewHint.textContent = `частиц: ~${Math.round(S.amount)} · ${S.shape}`;
     sendConfig();
+    renderJson();
 
-    // сохранить
     store.set("snow_settings", JSON.stringify(S));
   }
 
-  /* ============ СТАРТ ============ */
   applyBg();
   updateScale();
+  channelInput.value = channelName;
   readAndRender();
+  requestAnimationFrame(updateScale);
 })();
 </script>
 </body>
