@@ -132,19 +132,31 @@
   var cur = { speed: cfg.speed, wind: cfg.wind, sway: cfg.sway, size: cfg.size, opacity: cfg.opacity };
   var curColor = cfg.color;
 
-  function makeParticle(randomY) {
+  function makeParticle(randomY, side, instant) {
     var z = 0.35 + Math.random() * 0.65; // «глубина»: ближе = крупнее и быстрее
+    var x, y;
+    if (side === "left") {
+      x = -10 - Math.random() * 40;
+      y = Math.random() * H;
+    } else if (side === "right") {
+      x = W + 10 + Math.random() * 40;
+      y = Math.random() * H;
+    } else if (randomY) {
+      x = Math.random() * W;
+      y = Math.random() * H;
+    } else {
+      x = Math.random() * W;
+      y = -10 - Math.random() * 40;
+    }
     return {
-      x: Math.random() * W,
-      y: randomY ? Math.random() * H : -10 - Math.random() * 40,
-      z: z,
+      x: x, y: y, z: z,
       r: (1.2 + Math.random() * 2.6) * z * 1.4,
       phase: Math.random() * Math.PI * 2,
       freq: 0.4 + Math.random() * 1.2,
       rot: Math.random() * Math.PI * 2,
       rotSpeed: (Math.random() - 0.5) * 1.5,
       flake: Math.random() < 0.5,
-      a: 0,          // текущая видимость (плавное появление)
+      a: instant ? 1 : 0,
       dying: false
     };
   }
@@ -189,13 +201,23 @@
     var alive = 0;
     for (var i = 0; i < particles.length; i++) if (!particles[i].dying) alive++;
 
+    // поддерживаем точное количество: добавляем, если меньше
     if (alive < target) {
-      var add = Math.min(target - alive, Math.max(2, Math.ceil(target * dt * 1.5)));
-      var firstFill = particles.length === 0;
-      if (firstFill) add = target;
-      for (var n = 0; n < add; n++) particles.push(makeParticle(true));
-    } else if (alive > target) {
-      var remove = Math.min(alive - target, Math.max(2, Math.ceil(alive * dt * 1.5)));
+      var add = target - alive;
+      for (var n = 0; n < add; n++) {
+        // рождаем равномерно: сверху по всей ширине или сбоку по всей высоте
+        if (Math.abs(cur.wind) > 0.5 && Math.random() < 0.5) {
+          // сбоку, с наветренной стороны, на случайной высоте
+          particles.push(makeParticle(false, cur.wind > 0 ? "left" : "right", true));
+        } else {
+          // сверху, по всей ширине
+          particles.push(makeParticle(false, null, true));
+        }
+      }
+    }
+    // удаляем, если больше
+    else if (alive > target) {
+      var remove = alive - target;
       for (var j = particles.length - 1; j >= 0 && remove > 0; j--) {
         if (!particles[j].dying) { particles[j].dying = true; remove--; }
       }
@@ -223,19 +245,13 @@
       if (q.dying) { q.a -= dt * 1.2; if (q.a <= 0) { particles.splice(p, 1); continue; } }
       else if (q.a < 1) q.a = Math.min(1, q.a + dt * 1.2);
 
-      // выход за границы
+      // выход за любую границу — удаляем (новые добавятся в потоке рождения)
       var margin = 20 + q.r * 3;
-      if (q.y > H + margin) {
+      if (q.y > H + margin || q.x > W + margin || q.x < -margin) {
         if (q.dying) { particles.splice(p, 1); continue; }
-        q.y = -margin; q.x = Math.random() * W;
-        // при сильном ветре часть снега должна заходить сбоку
-        if (Math.abs(cur.wind) > 1 && Math.random() < 0.5) {
-          q.x = cur.wind > 0 ? -margin : W + margin;
-          q.y = Math.random() * H;
-        }
+        particles.splice(p, 1);
+        continue;
       }
-      if (q.x > W + margin) q.x = -margin;
-      else if (q.x < -margin) q.x = W + margin;
 
       var r = q.r * cur.size;
       ctx.globalAlpha = Math.max(0, Math.min(1, cur.opacity * q.a * (0.5 + q.z * 0.5)));
