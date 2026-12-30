@@ -13,14 +13,14 @@
   },
   "channels": {
     "Sir_Danchello": {
-      "amount": 400,
+      "amount": 150,
       "speed": 2,
       "wind": -3,
-      "size": 2,
+      "size": 3,
       "sway": 1,
       "opacity": 0.9,
-      "color": "#e9d349",
-      "shape": "circle"
+      "color": "#bfe3ff",
+      "shape": "mixed"
     },
     "nickname": {
       "amount": 1000,
