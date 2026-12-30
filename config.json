@@ -19,8 +19,8 @@
       "size": 2,
       "sway": 1,
       "opacity": 0.9,
-      "color": "#ffffff",
-      "shape": "mixed"
+      "color": "#e9d349",
+      "shape": "circle"
     },
     "nickname": {
       "amount": 1000,
